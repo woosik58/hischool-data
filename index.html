@@ -1202,6 +1202,10 @@ function issueFrom(range){
 const fmtIssue = a => a[0] + '. ' + a[1] + '. ' + a[2] + '.';
 const ISSUE_MAP = {};
 ISSUE_GROUPS.forEach(g => g.schools.forEach(n => { ISSUE_MAP[normSchool(n)] = fmtIssue(issueFrom(g.range)); }));
+// 타 시도·일정표에 없는 학교: 직접 정한 발급일
+const ISSUE_FIXED = {'부산예고':[2026,10,21], '부산예술고':[2026,10,21], '충남예고':[2026,10,21], '충남예술고':[2026,10,21],
+  '대구과학고':[2026,5,19], '부산영상예술고':[2026,11,24], '경북항공고':[2026,11,9], '부산항공고':[2026,11,30], '한국항공고':[2026,11,30]};
+Object.keys(ISSUE_FIXED).forEach(n => { ISSUE_MAP[normSchool(n)] = fmtIssue(ISSUE_FIXED[n]); });
 function issueDateOf(school){
   if(!school) return '';
   const n = normSchool(school);
