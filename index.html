@@ -1178,16 +1178,38 @@ else loadData(false);
 setInterval(() => { if(!adminMode) loadData(true); }, 5 * 60 * 1000);   // 5분마다 자동 새로고침 (관리자 모드에서는 쉬어요)
 
 // ---------- 원서발급대장 출력 ----------
-// 발급일: 학교 유형별 원서접수 시작일(2027학년도 경남 고입 일정 기준). 필요하면 아래 날짜만 고치면 됩니다.
-const ISSUE_DATES = { special:'2026.10.12.', foreign:'2026.12.10.', meister:'2026.11.20.', special_vo:'2026.11.20.', misc:'2026.11.20.', general:'2026.12.10.' };
+// 발급일: 2027학년도 경남 고등학교 입학전형 일정(18쪽) 기준.
+// 원서접수 기간의 마지막 평일 바로 전 평일(주말 제외)을 발급일로 씁니다. 예) 과학고 8.24~8.27 → 8.26
+const ISSUE_GROUPS = [
+  {range:['2026-07-13','2026-07-17'], schools:['공군항공과학고']},
+  {range:['2026-10-19','2026-10-22'], schools:['거제공고','삼천포공고','한국나노마이스터고']},
+  {range:['2026-08-24','2026-08-27'], schools:['창원과학고','경남과학고','경남체육고']},
+  {range:['2026-10-12','2026-10-15'], schools:['경남예술고']},
+  {range:['2026-11-20','2026-11-24'], schools:['거제여자상업고','거창승강기고','경남간호고','경남관광고','경남로봇고','경남산업고','경남자동차고','경진고','김해생명과학고','김해한일여고','김해한일고','남해정보산업고','마산공고','밀성제일고','사천여고','선명여고','신반정보고','진영제일고','진주기계공고','한국과학기술고','창녕슈퍼텍고','창원공업고','창원공고','창원기계공고','초계고','한일여고','함양제일고','양산인공지능고','삼가고','창녕여고']},   // 특정분야 인재양성 특성화고(특별전형)
+  {range:['2026-11-27','2026-12-01'], schools:['경남자영고','경남정보고','경남항공고','경남해양과학고','김해건설공고','김해건설공업고','태봉고','간디고','지리산고','합천평화고','거창연극고','경남고성음악고','고성음악고','김해금곡고','남해보물섬고','밀양영화고','경남전자고']},   // 일반전형(전국모집·체험위주 특성화고, 각종학교, 고등기술학교)
+  {range:['2026-12-10','2026-12-14'], schools:['김해외고','경남외고']}                                       // 후기 외국어고
+];
+const ISSUE_LATE = ['2026-12-10','2026-12-14'];                                                      // 후기 일반고(평준화·비평준화, 장유지역 학교장전형교 포함)
+const OTHER_SIDO = /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|제주|한국반도체|한국항공|현대)/;   // 타 시도 학교는 일정이 달라 비워 둠
+function issueFrom(range){
+  const d = new Date(range[1] + 'T00:00:00'), st = new Date(range[0] + 'T00:00:00');
+  const prevWeekday = x => { do { x.setDate(x.getDate() - 1); } while(x.getDay() === 0 || x.getDay() === 6); return x; };
+  while(d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1);   // 마지막 날이 주말이면 직전 평일
+  prevWeekday(d);
+  if(d < st) return range[0].split('-').map(Number);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+}
+const fmtIssue = a => a[0] + '. ' + a[1] + '. ' + a[2] + '.';
+const ISSUE_MAP = {};
+ISSUE_GROUPS.forEach(g => g.schools.forEach(n => { ISSUE_MAP[normSchool(n)] = fmtIssue(issueFrom(g.range)); }));
 function issueDateOf(school){
   if(!school) return '';
-  const k = catOf(school), n = normSchool(school);
-  if(k==='sp') return /외고|외국어고/.test(n) ? ISSUE_DATES.foreign : ISSUE_DATES.special;
-  if(k==='me') return ISSUE_DATES.meister;
-  if(k==='vo') return ISSUE_DATES.special_vo;
-  if(k==='et') return ISSUE_DATES.misc;
-  return ISSUE_DATES.general;           // 일반고(장유지역 학교장전형교 포함)
+  const n = normSchool(school);
+  if(ISSUE_MAP[n]) return ISSUE_MAP[n];
+  if(OTHER_SIDO.test(n)) return '';
+  const k = catOf(school);
+  if(k === 'ge' || k === 'jj') return fmtIssue(issueFrom(ISSUE_LATE));
+  return '';                              // 일정표에 없는 학교는 직접 입력
 }
 function ledgerHTML(ban){
   const rows = DATA.filter(s => String(s.ban) === String(ban)).sort((a,b) => a.num - b.num);
@@ -1197,7 +1219,7 @@ function ledgerHTML(ban){
   return `<section class="lg-page">
     <div class="lg-top"><div class="lg-title">2027학년도 고등학교 입학전형 원서 발급 대장<small>관동중학교 3학년 ${ban}반</small></div>
       <table class="lg-sign"><tr><th>담임</th><th>부장</th><th>교감</th><th>교장</th></tr><tr><td></td><td></td><td></td><td></td></tr></table></div>
-    <table class="lg-tbl"><colgroup><col style="width:9mm"><col style="width:17mm"><col style="width:33mm"><col style="width:20mm"><col style="width:13mm"><col style="width:33mm"><col style="width:20mm"><col style="width:13mm"><col style="width:20mm"></colgroup>
+    <table class="lg-tbl"><colgroup><col style="width:9mm"><col style="width:16mm"><col style="width:31mm"><col style="width:24mm"><col style="width:13mm"><col style="width:31mm"><col style="width:24mm"><col style="width:13mm"><col style="width:16mm"></colgroup>
       <thead><tr><th rowspan="2">번호</th><th rowspan="2">성명</th><th colspan="3">1차 원서</th><th colspan="3">2차 원서</th><th rowspan="2">담임 확인</th></tr>
       <tr><th>접수학교</th><th>발급일</th><th>합격</th><th>접수학교</th><th>발급일</th><th>합격</th></tr></thead><tbody>${body}</tbody></table></section>`;
 }
@@ -1225,7 +1247,7 @@ function ledgerXlsx(){
   const v = $('ledgerClass').value;
   const bans = v === 'all' ? [...new Set(DATA.map(s => s.ban))].sort((a,b) => a - b) : [v];
   const wb = new ExcelJS.Workbook();
-  const SPANS = [2,3,6,3,2,6,3,2,4], NC = SPANS.reduce((a,b) => a+b, 0);
+  const SPANS = [2,3,6,4,2,6,4,2,3], NC = SPANS.reduce((a,b) => a+b, 0);
   const thin = {style:'thin', color:{argb:'FF000000'}}, BR = {top:thin,left:thin,bottom:thin,right:thin};
   const CEN = {horizontal:'center', vertical:'middle', wrapText:true};
   const HF = {type:'pattern', pattern:'solid', fgColor:{argb:'FFE7E2D3'}};
@@ -1249,7 +1271,7 @@ function ledgerXlsx(){
     box(4,pos[0],5,pos[0]+1,'번호',true,HF); box(4,pos[1],5,pos[1]+2,'성명',true,HF);
     box(4,pos[2],4,pos[4]+SPANS[4]-1,'1차 원서',true,HF); box(4,pos[5],4,pos[7]+SPANS[7]-1,'2차 원서',true,HF);
     [2,3,4,5,6,7].forEach((p,i) => box(5,pos[p],5,pos[p]+SPANS[p]-1,['접수학교','발급일','합격여부'][i%3],true,HF));
-    box(4,pos[8],5,pos[8]+3,'담임 확인',true,HF);
+    box(4,pos[8],5,pos[8]+SPANS[8]-1,'담임 확인',true,HF);
     let r = 6;
     DATA.filter(s => String(s.ban) === String(ban)).sort((a,b) => a.num - b.num).forEach(s => {
       const vals = [s.num, s.name, s.apply1||'', issueDateOf(s.apply1), s.result1||'', s.apply2||'', issueDateOf(s.apply2), s.result2||'', ''];
