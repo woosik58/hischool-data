@@ -254,6 +254,16 @@
     body.printing-ledger #ledgerRoot{ display:block !important; }
     body.printing-ledger{ background:#fff !important; }
   }
+
+  .fcat-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:0 0 12px; }
+  .fcat-card{ border:1px solid var(--paper-line); background:#fff; padding:10px 8px; text-align:center; border-radius:3px; }
+  .fcat-card .n{ font-size:22px; font-weight:700; color:var(--navy,#1F2A44); }
+  .fcat-card .l{ font-size:11.5px; color:var(--ink-faint); margin-top:2px; line-height:1.35; }
+  table.simple tr.cat-row td{ background:#EFE9D8; font-weight:700; border-top:2px solid var(--ink-faint); }
+  table.simple tr.cat-row td.num{ font-weight:700; }
+  table.simple tr.cat-total td{ border-top:2px solid var(--ink); font-weight:700; }
+  table.simple td.indent{ padding-left:20px; }
+  @media (max-width:560px){ .fcat-grid{ grid-template-columns:repeat(2,1fr); } }
 </style>
 </head>
 <body>
@@ -374,8 +384,9 @@
           <div class="chart-wrap tall"><canvas id="finalSchoolChart"></canvas></div>
         </div>
         <div class="box">
-          <h2>최종합격 학교명 · 학생 수</h2>
-          <p class="bsub">최종합격이 확정된 모든 학교와 인원입니다.</p>
+          <h2>최종합격 학교명 · 학생 수 (유형별)</h2>
+          <p class="bsub">최종합격이 확정된 학교를 유형별로 묶어 인원을 보여 줍니다.</p>
+          <div class="fcat-grid" id="finalCatCards"></div>
           <table class="simple" id="finalSchoolTable">
             <thead><tr><th>학교명</th><th class="num">남</th><th class="num">여</th><th class="num">학생 수</th></tr></thead>
             <tbody></tbody>
@@ -1126,12 +1137,34 @@ function renderStats(){
 
   drawBar('finalSchoolChart', finalEntries.slice(0, 10).map(e => e[0]), finalEntries.slice(0, 10).map(e => e[1]), '#2E7D5B', true);
 
-  document.querySelector('#finalSchoolTable tbody').innerHTML = finalEntries.length
-    ? finalEntries.map(([school, n]) => {
-        const m = passed.filter(s => s.finalSchool === school && s.gender === '남').length;
-        const f = passed.filter(s => s.finalSchool === school && s.gender === '여').length;
-        return `<tr><td>${esc(school)}</td><td class="num">${m}</td><td class="num">${f}</td><td class="num">${n}</td></tr>`;
-      }).join('')
+  // 유형별(특목고·마이스터고·특성화고·각종학교 및 기타·일반고) 묶음
+  const FCATS = [
+    {k:'sp', label:'특목고(과학고·외국어고·예술고)', short:'특목고'},
+    {k:'me', label:'마이스터고', short:'마이스터고'},
+    {k:'vo', label:'특성화고', short:'특성화고'},
+    {k:'et', label:'각종학교 및 기타', short:'각종학교·기타'},
+    {k:'ge', label:'일반고', short:'일반고'}
+  ];
+  const fcatOf = sch => { const k = catOf(sch); return k === 'jj' ? 'ge' : k; };
+  const gcount = (list, g) => list.filter(s => s.gender === g).length;
+  $('finalCatCards').innerHTML = FCATS.map(c => `<div class="fcat-card"><div class="n">${passed.filter(s => fcatOf(s.finalSchool) === c.k).length}명</div><div class="l">${c.short}</div></div>`).join('');
+  let ftb = '';
+  FCATS.forEach(c => {
+    const list = passed.filter(s => fcatOf(s.finalSchool) === c.k);
+    const ents = Object.entries(countBy(list, s => s.finalSchool)).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'ko'));
+    ftb += `<tr class="cat-row"><td>${c.label} · ${ents.length}개교</td><td class="num">${gcount(list, '남')}</td><td class="num">${gcount(list, '여')}</td><td class="num">${list.length}</td></tr>`;
+    if(!ents.length) ftb += '<tr><td class="indent" colspan="4" style="color:var(--ink-faint);">해당 없음</td></tr>';
+    ents.forEach(([sch, n]) => {
+      const sub = list.filter(s => s.finalSchool === sch);
+      ftb += `<tr><td class="indent">${esc(sch)}${catOf(sch) === 'jj' ? ' <span style="font-size:11px;color:var(--ink-faint);">(장유지역 학교장전형교)</span>' : ''}</td><td class="num">${gcount(sub, '남')}</td><td class="num">${gcount(sub, '여')}</td><td class="num">${n}</td></tr>`;
+    });
+  });
+  const jjN = passed.filter(s => catOf(s.finalSchool) === 'jj').length;
+  if(passed.length){
+    if(jjN) ftb += `<tr><td class="indent" colspan="3" style="color:var(--ink-faint);">※ 일반고 중 장유지역 학교장전형교</td><td class="num">${jjN}</td></tr>`;
+    ftb += `<tr class="cat-total"><td>합계</td><td class="num">${gcount(passed, '남')}</td><td class="num">${gcount(passed, '여')}</td><td class="num">${passed.length}</td></tr>`;
+  }
+  document.querySelector('#finalSchoolTable tbody').innerHTML = passed.length ? ftb
     : '<tr><td colspan="4" style="text-align:center;color:var(--ink-faint);">아직 최종합격이 확정된 학생이 없습니다.</td></tr>';
 
   const fg = {};
