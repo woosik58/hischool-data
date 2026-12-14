@@ -1137,6 +1137,8 @@ $('resultSearch').addEventListener('input', renderResultTab);
 const charts = {};
 function countBy(list, fn){ const m = {}; list.forEach(s => { const k = fn(s); m[k] = (m[k] || 0) + 1; }); return m; }
 function topEntries(m, n){ return Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).slice(0, n); }
+const JANGYU = ['대청고','율하고','수남고','삼문고','장유고'];
+const jangyuName = sch => { const n = normSchool(sch || ''); return JANGYU.find(j => n === j || n === '김해' + j) || null; };
 const statCard = (num, label, small) => `<div class="stat-card"><div class="num ${small ? 'small' : ''}">${esc(num)}</div><div class="label">${label}</div></div>`;
 
 function drawBar(id, labels, values, color, horizontal){
@@ -1402,8 +1404,6 @@ function ledgerXlsx(){
 $('ledgerXlsx').addEventListener('click', ledgerXlsx);
 
 // ---------- 장유지역 통계 ----------
-const JANGYU = ['대청고','율하고','수남고','삼문고','장유고'];
-const jangyuName = sch => { const n = normSchool(sch || ''); return JANGYU.find(j => n === j || n === '김해' + j) || null; };
 function renderJangyu(){
   if(!$('jangyuList')) return;
   const rows = [];   // 학생·학교 단위(같은 학교에 1·2차 모두 접수하면 한 줄)
