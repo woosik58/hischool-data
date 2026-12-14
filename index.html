@@ -283,7 +283,7 @@
       <h1>2027. 고입 원서 제출</h1>
       <button id="adminToggleBtn" class="admin-btn">관리자 모드</button>
     </div>
-    <div class="sub">이름·학급·성적대·고등학교별 희망 현황과 고입 원서 접수·합격 결과를 한곳에서 볼 수 있습니다.</div>
+    <div class="sub">이름·학급·성적대별 희망 현황과 고입 원서 접수·합격 결과를 한곳에서 볼 수 있습니다.</div>
     <div class="sync-row">
       <span id="syncStatus" class="sync-status">데이터를 불러오는 중…</span>
       <button id="refreshBtn" class="mini-btn">새로고침</button>
@@ -301,7 +301,6 @@
     <button class="tab-btn active" data-tab="search">이름으로 찾기</button>
     <button class="tab-btn" data-tab="class">학급별 명단</button>
     <button class="tab-btn" data-tab="band">성적대별 명단</button>
-    <button class="tab-btn" data-tab="school">고등학교별 명단</button>
     <button class="tab-btn" data-tab="result">원서 결과</button>
     <button class="tab-btn" data-tab="stats">통계</button>
   </div>
@@ -325,12 +324,6 @@
     <div class="hint" style="margin-top:0;">석차백분율을 10%씩 구간으로 나눈 명단입니다. 숫자가 낮을수록 상위권입니다.</div>
     <div class="school-grid" id="bandGrid"></div>
     <div id="bandDetail"><div class="placeholder">위에서 성적 구간을 선택하면<br>해당 구간 학생 명단이 여기 표시됩니다.</div></div>
-  </div>
-
-  <!-- 고등학교별 -->
-  <div class="panel" id="panel-school">
-    <div id="schoolGrid"></div>
-    <div id="schoolDetail"><div class="placeholder">위에서 고등학교를 선택하면<br>희망 학생 명단이 여기 표시됩니다.</div></div>
   </div>
 
   <!-- 원서 결과 -->
@@ -931,6 +924,7 @@ $('searchInput').addEventListener('input', e => renderResults(doSearchFilter(e.t
 let currentSchool = null, currentSort = 'pct', currentGenderFilter = 'all', currentCat = 'all';
 
 function renderChips(){
+  if(!$('schoolGrid')) return;   // 고등학교별 명단 탭 삭제됨
   const counts = {};
   DATA.forEach(s => { const k = s.school || '미제출'; counts[k] = (counts[k] || 0) + 1; });
   const names = Object.keys(counts).sort((a, b) => {
@@ -971,6 +965,7 @@ function renderChips(){
 }
 
 function renderDetail(){
+  if(!$('schoolGrid')) return;   // 고등학교별 명단 탭 삭제됨
   const box = $('schoolDetail');
   if(!currentSchool){
     box.innerHTML = '<div class="placeholder">위에서 고등학교를 선택하면<br>희망 학생 명단이 여기 표시됩니다.</div>';
