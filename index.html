@@ -348,6 +348,7 @@
   <div class="panel" id="panel-stats">
     <div class="sub-tabs" id="statTabs">
       <button type="button" class="active" data-stat="hope">희망학교 통계</button>
+      <button type="button" data-stat="apply">원서 접수 통계</button>
       <button type="button" data-stat="final">합격한 학교 통계</button>
     </div>
 
@@ -369,6 +370,34 @@
           <p class="bsub">반별 전체 인원과 희망 학교 응답 인원입니다.</p>
           <table class="simple" id="classTableHope">
             <thead><tr><th>반</th><th class="num">인원</th><th class="num">남</th><th class="num">여</th><th class="num">응답</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-view" id="stat-view-apply">
+      <div class="stat-grid" id="statCardsApply"></div>
+      <div class="box">
+        <h2>원서 접수 학교명 · 학생 수 (유형별)</h2>
+        <p class="bsub">1차·2차 원서를 접수한 학교를 유형별로 묶어 보여 줍니다. 합격·불합격은 결과가 입력된 건만 셉니다.</p>
+        <div class="fcat-grid" id="applyCatCards"></div>
+        <table class="simple" id="applySchoolTable">
+          <thead><tr><th>학교명</th><th class="num">1차</th><th class="num">2차</th><th class="num">접수 건수</th><th class="num">합격</th><th class="num">불합격</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="two-col">
+        <div class="box">
+          <h2>원서 접수 학교 Top 10</h2>
+          <p class="bsub">1차·2차 원서 접수 건수 기준입니다.</p>
+          <div class="chart-wrap tall"><canvas id="applySchoolChart"></canvas></div>
+        </div>
+        <div class="box">
+          <h2>반별 원서 접수 현황</h2>
+          <p class="bsub">반별 전체 인원과 원서를 접수한 학생 수입니다.</p>
+          <table class="simple" id="classTableApply">
+            <thead><tr><th>반</th><th class="num">인원</th><th class="num">1차</th><th class="num">2차</th><th class="num">접수 학생</th><th class="num">접수율</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -1171,6 +1200,52 @@ function renderStats(){
   DATA.forEach(s => { const g = fg[s.ban] = fg[s.ban] || {total: 0, pass: 0}; g.total++; if(finalPassed(s)) g.pass++; });
   document.querySelector('#classTableFinal tbody').innerHTML = Object.entries(fg).sort((a, b) => a[0] - b[0])
     .map(([b, g]) => `<tr><td>${b}반</td><td class="num">${g.total}</td><td class="num">${g.pass}</td></tr>`).join('');
+
+  // ---------- 원서 접수 통계 ----------
+  const hasApply = s => !!(s.apply1 || s.apply2);
+  const appStudents = DATA.filter(hasApply);
+  const a1 = DATA.filter(s => s.apply1), a2 = DATA.filter(s => s.apply2);
+  const isFail = v => /불합격/.test(String(v || ''));
+  // 접수 건 목록: {school, round, result}
+  const apps = [];
+  DATA.forEach(s => {
+    if(s.apply1) apps.push({school: s.apply1, round: 1, result: s.result1});
+    if(s.apply2) apps.push({school: s.apply2, round: 2, result: s.result2});
+  });
+  const appSchoolCount = countBy(apps, a => a.school);
+  const appEntriesAll = Object.entries(appSchoolCount).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'ko'));
+  $('statCardsApply').innerHTML =
+    statCard(appStudents.length + '명', '원서 접수 학생') + statCard(a1.length + '명', '1차 원서 접수') +
+    statCard(a2.length + '명', '2차 원서 접수') + statCard(appEntriesAll.length, '접수 학교 수');
+  $('statCardsApply').classList.remove('three');
+  drawBar('applySchoolChart', appEntriesAll.slice(0, 10).map(e => e[0]), appEntriesAll.slice(0, 10).map(e => e[1]), '#B98A2E', true);
+  $('applyCatCards').innerHTML = FCATS.map(c => {
+    const set = new Set(apps.filter(a => fcatOf(a.school) === c.k).map(a => a.school));
+    const stu = DATA.filter(s => (s.apply1 && fcatOf(s.apply1) === c.k) || (s.apply2 && fcatOf(s.apply2) === c.k)).length;
+    return `<div class="fcat-card"><div class="n">${stu}명</div><div class="l">${c.short}</div></div>`;
+  }).join('');
+  let atb = '';
+  FCATS.forEach(c => {
+    const list = apps.filter(a => fcatOf(a.school) === c.k);
+    const stu = DATA.filter(s => (s.apply1 && fcatOf(s.apply1) === c.k) || (s.apply2 && fcatOf(s.apply2) === c.k));
+    const ents = Object.entries(countBy(list, a => a.school)).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], 'ko'));
+    const row = (sub, name, isCat) => {
+      const n1 = sub.filter(a => a.round === 1).length, n2 = sub.filter(a => a.round === 2).length;
+      return `<td${isCat ? '' : ' class="indent"'}>${name}</td><td class="num">${n1}</td><td class="num">${n2}</td><td class="num">${sub.length}</td><td class="num">${sub.filter(a => isPass(a.result)).length}</td><td class="num">${sub.filter(a => isFail(a.result)).length}</td>`;
+    };
+    atb += `<tr class="cat-row">${row(list, c.label + ' · ' + ents.length + '개교 · 학생 ' + stu.length + '명', true)}</tr>`;
+    if(!ents.length) atb += '<tr><td class="indent" colspan="6" style="color:var(--ink-faint);">해당 없음</td></tr>';
+    ents.forEach(([sch]) => {
+      atb += `<tr>${row(list.filter(a => a.school === sch), esc(sch) + (catOf(sch) === 'jj' ? ' <span style="font-size:11px;color:var(--ink-faint);">(장유지역 학교장전형교)</span>' : ''), false)}</tr>`;
+    });
+  });
+  if(apps.length) atb += `<tr class="cat-total">${(() => { const n1 = apps.filter(a => a.round === 1).length, n2 = apps.filter(a => a.round === 2).length; return `<td>합계 (학생 ${appStudents.length}명)</td><td class="num">${n1}</td><td class="num">${n2}</td><td class="num">${apps.length}</td><td class="num">${apps.filter(a => isPass(a.result)).length}</td><td class="num">${apps.filter(a => isFail(a.result)).length}</td>`; })()}</tr>`;
+  document.querySelector('#applySchoolTable tbody').innerHTML = apps.length ? atb
+    : '<tr><td colspan="6" style="text-align:center;color:var(--ink-faint);">아직 원서를 접수한 학생이 없습니다.</td></tr>';
+  const ag = {};
+  DATA.forEach(s => { const g = ag[s.ban] = ag[s.ban] || {total: 0, r1: 0, r2: 0, any: 0}; g.total++; if(s.apply1) g.r1++; if(s.apply2) g.r2++; if(hasApply(s)) g.any++; });
+  document.querySelector('#classTableApply tbody').innerHTML = Object.entries(ag).sort((x, y) => x[0] - y[0])
+    .map(([b, g]) => `<tr><td>${b}반</td><td class="num">${g.total}</td><td class="num">${g.r1}</td><td class="num">${g.r2}</td><td class="num">${g.any}</td><td class="num">${g.total ? Math.round(g.any / g.total * 100) : 0}%</td></tr>`).join('');
 }
 
 if(loadCache()){ setStatus('저장된 데이터를 먼저 보여 줍니다 · 최신 데이터 확인 중…', ''); renderAll(); loadData(true); }
