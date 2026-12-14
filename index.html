@@ -264,6 +264,15 @@
   table.simple tr.cat-total td{ border-top:2px solid var(--ink); font-weight:700; }
   table.simple td.indent{ padding-left:20px; }
   @media (max-width:560px){ .fcat-grid{ grid-template-columns:repeat(2,1fr); } }
+
+  a.sch-link{ color:var(--navy,#1F2A44); text-decoration:underline dotted; text-underline-offset:3px; cursor:pointer; }
+  a.sch-link:hover{ color:var(--gold,#B98A2E); }
+  #schoolModal{ position:fixed; inset:0; background:rgba(20,25,40,.45); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  #schoolModal.open{ display:flex; }
+  #schoolModal .sm-card{ background:#FFFDF8; border:1px solid var(--paper-line); border-radius:6px; width:min(720px,100%); max-height:86vh; overflow:auto; padding:18px 20px 20px; box-shadow:0 12px 40px rgba(0,0,0,.25); }
+  #schoolModal .sm-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:6px; }
+  #schoolModal h3{ margin:0; font-size:18px; }
+  #schoolModal .sm-close{ border:1px solid var(--ink); background:#fff; border-radius:3px; padding:4px 12px; cursor:pointer; font-family:inherit; }
 </style>
 </head>
 <body>
@@ -1151,6 +1160,8 @@ function countBy(list, fn){ const m = {}; list.forEach(s => { const k = fn(s); m
 function topEntries(m, n){ return Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).slice(0, n); }
 const JANGYU = ['대청고','율하고','수남고','삼문고','장유고'];
 const jangyuName = sch => { const n = normSchool(sch || ''); return JANGYU.find(j => n === j || n === '김해' + j) || null; };
+const CHART_CTX = {hopeSchoolChart: 'hope', applySchoolChart: 'apply'};
+const schLink = (name, ctx) => `<a href="#" class="sch-link" data-school="${esc(name)}" data-ctx="${ctx}" title="학생 명단 보기">${esc(name)}</a>`;
 const statCard = (num, label, small) => `<div class="stat-card"><div class="num ${small ? 'small' : ''}">${esc(num)}</div><div class="label">${label}</div></div>`;
 
 function drawBar(id, labels, values, color, horizontal){
@@ -1168,6 +1179,8 @@ function drawBar(id, labels, values, color, horizontal){
     data: {labels: labels, datasets: [{data: values, backgroundColor: color, borderRadius: 4, maxBarThickness: horizontal ? 22 : 42}]},
     options: {
       indexAxis: horizontal ? 'y' : 'x', responsive: true, maintainAspectRatio: false,
+      onClick: (ev, els) => { const c = CHART_CTX[id]; if(c && els.length) showSchoolList(labels[els[0].index], c); },
+      onHover: (ev, els) => { if(CHART_CTX[id]) ev.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
       plugins: {legend: {display: false}},
       scales: horizontal ? {x: valAxis, y: catAxis} : {x: catAxis, y: valAxis}
     }
@@ -1232,7 +1245,7 @@ function renderStats(){
     if(!ents.length) ftb += '<tr><td class="indent" colspan="4" style="color:var(--ink-faint);">해당 없음</td></tr>';
     ents.forEach(([sch, n]) => {
       const sub = list.filter(s => s.finalSchool === sch);
-      ftb += `<tr><td class="indent">${esc(sch)}${catOf(sch) === 'jj' ? ' <span style="font-size:11px;color:var(--ink-faint);">(장유지역 학교장전형교)</span>' : ''}</td><td class="num">${gcount(sub, '남')}</td><td class="num">${gcount(sub, '여')}</td><td class="num">${n}</td></tr>`;
+      ftb += `<tr><td class="indent">${schLink(sch, 'final')}${catOf(sch) === 'jj' ? ' <span style="font-size:11px;color:var(--ink-faint);">(장유지역 학교장전형교)</span>' : ''}</td><td class="num">${gcount(sub, '남')}</td><td class="num">${gcount(sub, '여')}</td><td class="num">${n}</td></tr>`;
     });
   });
   const jjN = passed.filter(s => catOf(s.finalSchool) === 'jj').length;
@@ -1283,7 +1296,7 @@ function renderStats(){
     atb += `<tr class="cat-row">${row(list, c.label + ' · ' + ents.length + '개교 · 학생 ' + stu.length + '명', true)}</tr>`;
     if(!ents.length) atb += '<tr><td class="indent" colspan="6" style="color:var(--ink-faint);">해당 없음</td></tr>';
     ents.forEach(([sch]) => {
-      atb += `<tr>${row(list.filter(a => a.school === sch), esc(sch) + (catOf(sch) === 'jj' ? ' <span style="font-size:11px;color:var(--ink-faint);">(장유지역 학교장전형교)</span>' : ''), false)}</tr>`;
+      atb += `<tr>${row(list.filter(a => a.school === sch), schLink(sch, 'apply') + (catOf(sch) === 'jj' ? ' <span style="font-size:11px;color:var(--ink-faint);">(장유지역 학교장전형교)</span>' : ''), false)}</tr>`;
     });
   });
   if(apps.length) atb += `<tr class="cat-total">${(() => { const n1 = apps.filter(a => a.round === 1).length, n2 = apps.filter(a => a.round === 2).length; return `<td>합계 (학생 ${appStudents.length}명)</td><td class="num">${n1}</td><td class="num">${n2}</td><td class="num">${apps.length}</td><td class="num">${apps.filter(a => isPass(a.result)).length}</td><td class="num">${apps.filter(a => isFail(a.result)).length}</td>`; })()}</tr>`;
@@ -1440,7 +1453,7 @@ function renderJangyu(){
   $('statCardsJangyu').classList.add('three');
   document.querySelector('#jangyuSummaryTable tbody').innerHTML = JANGYU.map(j => {
     const l = rows.filter(e => e.school === j), p = l.filter(e => e.s.pct !== null).map(e => e.s.pct);
-    return `<tr><td>${j}</td><td class="num">${l.length}</td><td class="num">${l.filter(e => e.s.gender === '남').length}</td><td class="num">${l.filter(e => e.s.gender === '여').length}</td><td class="num">${f1(avg(p))}</td><td class="num">${f1(med(p))}</td><td class="num">${p.length ? f1(Math.min(...p)) : '-'}</td><td class="num">${p.length ? f1(Math.max(...p)) : '-'}</td></tr>`;
+    return `<tr><td>${schLink(j, 'apply')}</td><td class="num">${l.length}</td><td class="num">${l.filter(e => e.s.gender === '남').length}</td><td class="num">${l.filter(e => e.s.gender === '여').length}</td><td class="num">${f1(avg(p))}</td><td class="num">${f1(med(p))}</td><td class="num">${p.length ? f1(Math.min(...p)) : '-'}</td><td class="num">${p.length ? f1(Math.max(...p)) : '-'}</td></tr>`;
   }).join('') + `<tr class="cat-total"><td>합계 (중복 제외)</td><td class="num">${stu.size}</td><td class="num">${[...stu].filter(k => uniq[k].gender === '남').length}</td><td class="num">${[...stu].filter(k => uniq[k].gender === '여').length}</td><td class="num">${f1(avg(withPct))}</td><td class="num">${f1(med(withPct))}</td><td class="num">${withPct.length ? f1(Math.min(...withPct)) : '-'}</td><td class="num">${withPct.length ? f1(Math.max(...withPct)) : '-'}</td></tr>`;
   const sel = $('jangyuSchool'), cur = sel.value || 'all';
   sel.innerHTML = '<option value="all">장유지역 전체 (5개교)</option>' + JANGYU.map(j => `<option value="${j}">${j}</option>`).join('');
@@ -1453,7 +1466,7 @@ function renderJangyu(){
     : a.s.ban - b.s.ban || a.s.num - b.s.num || JANGYU.indexOf(a.school) - JANGYU.indexOf(b.school));
   $('jangyuCount').textContent = list.length + '건 (학생 ' + new Set(list.map(e => e.s.ban + '-' + e.s.num)).size + '명)';
   document.querySelector('#jangyuList tbody').innerHTML = list.length ? list.map((e, i) =>
-    `<tr><td class="num">${i + 1}</td><td>${e.school}</td><td class="num">${e.s.ban}</td><td class="num">${e.s.num}</td><td>${esc(e.s.name)}</td><td>${esc(e.s.gender)}</td><td class="num">${f1(e.s.pct)}</td><td>${e.rounds.join('·')}</td><td>${e.result ? esc(e.result) : '<span style="color:var(--ink-faint);">-</span>'}</td></tr>`).join('')
+    `<tr><td class="num">${i + 1}</td><td>${schLink(e.school, 'apply')}</td><td class="num">${e.s.ban}</td><td class="num">${e.s.num}</td><td>${esc(e.s.name)}</td><td>${esc(e.s.gender)}</td><td class="num">${f1(e.s.pct)}</td><td>${e.rounds.join('·')}</td><td>${e.result ? esc(e.result) : '<span style="color:var(--ink-faint);">-</span>'}</td></tr>`).join('')
     : '<tr><td colspan="9" style="text-align:center;color:var(--ink-faint);">아직 장유지역 고등학교에 원서를 접수한 학생이 없습니다.</td></tr>';
 }
 $('jangyuSchool').addEventListener('change', renderJangyu);
@@ -1483,6 +1496,68 @@ function renderApplyCheck(){
   }).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--ok,#2F6B3F);">확인이 필요한 학생이 없습니다. 모든 학생이 원서를 접수했습니다.</td></tr>';
 }
 $('applyCheckClass').addEventListener('change', renderApplyCheck);
+
+// ---------- 학교 이름 클릭 → 학생 명단 ----------
+const skey = n => normSchool(n || '').replace(/^김해(?=(대청|율하|수남|삼문|장유)고)/, '');
+const CTX_LABEL = {hope: '희망 학생 (1희망 기준)', apply: '원서 접수 학생 (1·2차 기준)', final: '최종합격 학생'};
+let schoolView = {school: '', ctx: 'apply'};
+function schoolRows(school, ctx){
+  const k = skey(school), out = [];
+  DATA.forEach(s => {
+    if(ctx === 'hope'){
+      if(skey(s.school) !== k) return;
+      const ap = [s.apply1 ? '1차 ' + s.apply1 + (s.result1 ? '(' + s.result1 + ')' : '') : '', s.apply2 ? '2차 ' + s.apply2 + (s.result2 ? '(' + s.result2 + ')' : '') : ''].filter(Boolean).join(' / ');
+      out.push({s, detail: ap || '원서 미접수'});
+    }else if(ctx === 'final'){
+      if(!finalPassed(s) || skey(s.finalSchool) !== k) return;
+      out.push({s, detail: '최종합격' + (s.note0 || s.note1 || s.note2 ? ' · ' + (s.note2 || s.note1 || s.note0) : '')});
+    }else{
+      const d = [];
+      if(s.apply1 && skey(s.apply1) === k) d.push('1차' + (s.result1 ? '(' + s.result1 + ')' : ''));
+      if(s.apply2 && skey(s.apply2) === k) d.push('2차' + (s.result2 ? '(' + s.result2 + ')' : ''));
+      if(d.length) out.push({s, detail: d.join(' · ') + (s.note1 && s.apply1 && skey(s.apply1) === k ? ' · ' + s.note1 : '') });
+    }
+  });
+  return out;
+}
+function renderSchoolModal(){
+  const m = $('schoolModal'); if(!m) return;
+  const sortV = $('smSort').value;
+  const list = schoolRows(schoolView.school, schoolView.ctx);
+  const pv = (e, d) => e.s.pct === null ? d : e.s.pct;
+  list.sort((a, b) => sortV === 'pctAsc' ? pv(a, 999) - pv(b, 999) || a.s.ban - b.s.ban || a.s.num - b.s.num
+    : sortV === 'pctDesc' ? pv(b, -1) - pv(a, -1) || a.s.ban - b.s.ban || a.s.num - b.s.num
+    : a.s.ban - b.s.ban || a.s.num - b.s.num);
+  const withP = list.filter(e => e.s.pct !== null).map(e => e.s.pct);
+  const avg = withP.length ? (withP.reduce((x, y) => x + y, 0) / withP.length).toFixed(2) : '-';
+  $('smTitle').textContent = schoolView.school;
+  $('smSub').textContent = CTX_LABEL[schoolView.ctx] + ' · ' + list.length + '명' + (withP.length ? ' · 평균 석차백분율 ' + avg : '');
+  $('smBody').innerHTML = list.length ? list.map((e, i) => `<tr><td class="num">${i + 1}</td><td class="num">${e.s.ban}</td><td class="num">${e.s.num}</td><td>${esc(e.s.name)}</td><td>${esc(e.s.gender)}</td><td class="num">${e.s.pct === null ? '-' : (Math.round(e.s.pct * 100) / 100).toFixed(2)}</td><td>${esc(e.detail)}</td></tr>`).join('')
+    : '<tr><td colspan="7" style="text-align:center;color:var(--ink-faint);">해당 학생이 없습니다.</td></tr>';
+}
+function showSchoolList(school, ctx){
+  schoolView = {school, ctx};
+  let m = $('schoolModal');
+  if(!m){
+    m = document.createElement('div'); m.id = 'schoolModal';
+    m.innerHTML = `<div class="sm-card" role="dialog" aria-modal="true"><div class="sm-head"><div><h3 id="smTitle"></h3><div class="bsub" id="smSub" style="margin:2px 0 0;"></div></div><button type="button" class="sm-close" id="smClose">닫기</button></div>
+      <div class="ledger-bar"><select id="smSort"><option value="ban">학급별 (반 · 번호순)</option><option value="pctAsc">성적별 (우수한 순)</option><option value="pctDesc">성적별 (낮은 순)</option></select></div>
+      <table class="simple"><thead><tr><th class="num">순</th><th class="num">반</th><th class="num">번호</th><th>이름</th><th>성별</th><th class="num">석차백분율</th><th>상세</th></tr></thead><tbody id="smBody"></tbody></table></div>`;
+    document.body.appendChild(m);
+    $('smClose').addEventListener('click', () => m.classList.remove('open'));
+    m.addEventListener('click', e => { if(e.target === m) m.classList.remove('open'); });
+    $('smSort').addEventListener('change', renderSchoolModal);
+    document.addEventListener('keydown', e => { if(e.key === 'Escape') m.classList.remove('open'); });
+  }
+  renderSchoolModal();
+  m.classList.add('open');
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a.sch-link');
+  if(!a) return;
+  e.preventDefault();
+  showSchoolList(a.dataset.school, a.dataset.ctx);
+});
 </script>
 </body>
 </html>
