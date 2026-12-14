@@ -349,37 +349,12 @@
   <!-- 통계 -->
   <div class="panel" id="panel-stats">
     <div class="sub-tabs" id="statTabs">
-      <button type="button" class="active" data-stat="hope">희망학교 통계</button>
-      <button type="button" data-stat="apply">원서 접수 통계</button>
+      <button type="button" class="active" data-stat="apply">원서 접수 통계</button>
       <button type="button" data-stat="jangyu">장유지역 통계</button>
       <button type="button" data-stat="final">합격한 학교 통계</button>
     </div>
 
-    <div class="stat-view active" id="stat-view-hope">
-      <div class="stat-grid" id="statCardsHope"></div>
-      <div class="box">
-        <h2>학교 유형별 희망 인원</h2>
-        <p class="bsub">1희망 학교 이름으로 구분했습니다.</p>
-        <div class="chart-wrap"><canvas id="typeChart"></canvas></div>
-      </div>
-      <div class="two-col">
-        <div class="box">
-          <h2>희망 학교 Top 10</h2>
-          <p class="bsub">1희망 학교 기준입니다.</p>
-          <div class="chart-wrap tall"><canvas id="hopeSchoolChart"></canvas></div>
-        </div>
-        <div class="box">
-          <h2>반별 희망 응답 현황</h2>
-          <p class="bsub">반별 전체 인원과 희망 학교 응답 인원입니다.</p>
-          <table class="simple" id="classTableHope">
-            <thead><tr><th>반</th><th class="num">인원</th><th class="num">남</th><th class="num">여</th><th class="num">응답</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="stat-view" id="stat-view-apply">
+    <div class="stat-view active" id="stat-view-apply">
       <div class="stat-grid" id="statCardsApply"></div>
       <div class="box" id="applyCheckBox">
         <h2>원서 미접수 확인</h2>
@@ -1159,7 +1134,7 @@ const jangyuName = sch => { const n = normSchool(sch || ''); return JANGYU.find(
 // 장유지역 통계에서 제외하는 학생(반-번호): 특수교육대상자 — 1반 정지훈(1-25), 8반 강예준(8-2)
 const JANGYU_EXCLUDE = ['1-25', '8-2'];
 const jangyuExcluded = s => JANGYU_EXCLUDE.includes(s.ban + '-' + s.num);
-const CHART_CTX = {hopeSchoolChart: 'hope', applySchoolChart: 'apply'};
+const CHART_CTX = {applySchoolChart: 'apply'};
 const schLink = (name, ctx) => `<a href="#" class="sch-link" data-school="${esc(name)}" data-ctx="${ctx}" title="학생 명단 보기">${esc(name)}</a>`;
 const statCard = (num, label, small) => `<div class="stat-card"><div class="num ${small ? 'small' : ''}">${esc(num)}</div><div class="label">${label}</div></div>`;
 
@@ -1189,31 +1164,6 @@ function drawBar(id, labels, values, color, horizontal){
 function renderStats(){
   renderJangyu();
   renderApplyCheck();
-  const total = DATA.length;
-  const answered = DATA.filter(s => !isUndecided(s.school));
-  const male = DATA.filter(s => s.gender === '남').length;
-  const female = DATA.filter(s => s.gender === '여').length;
-
-  // 희망학교 통계
-  const hopeTop = topEntries(countBy(answered, s => s.school), 10);
-  $('statCardsHope').innerHTML =
-    statCard(total, '전체 학생 수') + statCard(answered.length, '희망교 응답 인원') +
-    statCard(total - answered.length, '미정 · 미제출') + statCard(hopeTop.length ? hopeTop[0][0] : '-', '최다 희망 학교', true);
-
-  const typeCounts = countBy(DATA, typeOf);
-  const typeLabels = Object.keys(typeCounts).sort((a, b) => typeCounts[b] - typeCounts[a]);
-  drawBar('typeChart', typeLabels, typeLabels.map(l => typeCounts[l]), '#1B2A4A', false);
-  drawBar('hopeSchoolChart', hopeTop.map(e => e[0]), hopeTop.map(e => e[1]), '#B5842A', true);
-
-  const groups = {};
-  DATA.forEach(s => {
-    const g = groups[s.ban] = groups[s.ban] || {total: 0, m: 0, f: 0, ans: 0};
-    g.total++; if(s.gender === '남') g.m++; if(s.gender === '여') g.f++; if(!isUndecided(s.school)) g.ans++;
-  });
-  const rows = Object.entries(groups).sort((a, b) => a[0] - b[0]).map(([b, g]) => `<tr><td>${b}반</td><td class="num">${g.total}</td><td class="num">${g.m}</td><td class="num">${g.f}</td><td class="num">${g.ans}</td></tr>`);
-  rows.push(`<tr><td><b>전체</b></td><td class="num">${total}</td><td class="num">${male}</td><td class="num">${female}</td><td class="num">${answered.length}</td></tr>`);
-  document.querySelector('#classTableHope tbody').innerHTML = rows.join('');
-
   // 합격한 학교 통계
   const passed = DATA.filter(finalPassed);
   const finalCounts = countBy(passed, s => s.finalSchool);
