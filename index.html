@@ -1161,8 +1161,8 @@ function countBy(list, fn){ const m = {}; list.forEach(s => { const k = fn(s); m
 function topEntries(m, n){ return Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).slice(0, n); }
 const JANGYU = ['대청고','율하고','수남고','삼문고','장유고'];
 const jangyuName = sch => { const n = normSchool(sch || ''); return JANGYU.find(j => n === j || n === '김해' + j) || null; };
-// 장유지역 통계에서 제외하는 학생(반-번호): 8반 강예준(석차백분율 100, 특수교육대상자)
-const JANGYU_EXCLUDE = ['8-2'];
+// 장유지역 통계에서 제외하는 학생(반-번호): 특수교육대상자 — 1반 정지훈(1-25), 8반 강예준(8-2)
+const JANGYU_EXCLUDE = ['1-25', '8-2'];
 const jangyuExcluded = s => JANGYU_EXCLUDE.includes(s.ban + '-' + s.num);
 const CHART_CTX = {hopeSchoolChart: 'hope', applySchoolChart: 'apply'};
 const schLink = (name, ctx) => `<a href="#" class="sch-link" data-school="${esc(name)}" data-ctx="${ctx}" title="학생 명단 보기">${esc(name)}</a>`;
@@ -1454,7 +1454,7 @@ function renderJangyu(){
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const med = a => { if(!a.length) return null; const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
   const f1 = v => v === null ? '-' : (Math.round(v * 100) / 100).toFixed(2);
-  $('jangyuExcludeNote').textContent = skipped.length ? '※ 통계에서 제외: ' + skipped.map(x => x.ban + '반 ' + x.name + ' (' + (jangyuName(x.apply1) || jangyuName(x.apply2)) + ' 접수)').join(', ') : '';
+  $('jangyuExcludeNote').textContent = skipped.length ? '※ 특수교육대상자 제외: ' + skipped.map(x => x.ban + '반 ' + x.name + ' (' + (jangyuName(x.apply1) || jangyuName(x.apply2)) + ' 접수)').join(', ') : '';
   $('statCardsJangyu').innerHTML = statCard(stu.size + '명', '장유지역 원서 접수 학생') +
     JANGYU.map(j => statCard(rows.filter(e => e.school === j).length + '명', j + ' 접수')).join('');
   $('statCardsJangyu').classList.add('three');
