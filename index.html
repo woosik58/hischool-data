@@ -431,6 +431,7 @@
       <div class="box">
         <h2>장유지역 고등학교별 원서 접수 현황</h2>
         <p class="bsub">대청고·율하고·수남고·삼문고·장유고에 1차 또는 2차 원서를 접수한 학생 기준입니다. 석차백분율은 낮을수록 성적이 좋습니다.</p>
+        <p class="hint" id="jangyuExcludeNote" style="margin:0 0 10px;"></p>
         <table class="simple" id="jangyuSummaryTable">
           <thead><tr><th>학교</th><th class="num">접수 학생</th><th class="num">남</th><th class="num">여</th><th class="num">평균</th><th class="num">중앙값</th><th class="num">최고</th><th class="num">최저</th></tr></thead>
           <tbody></tbody>
@@ -1160,6 +1161,9 @@ function countBy(list, fn){ const m = {}; list.forEach(s => { const k = fn(s); m
 function topEntries(m, n){ return Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko')).slice(0, n); }
 const JANGYU = ['대청고','율하고','수남고','삼문고','장유고'];
 const jangyuName = sch => { const n = normSchool(sch || ''); return JANGYU.find(j => n === j || n === '김해' + j) || null; };
+// 장유지역 통계에서 제외하는 학생(반-번호): 8반 강예준(석차백분율 100, 특수교육대상자)
+const JANGYU_EXCLUDE = ['8-2'];
+const jangyuExcluded = s => JANGYU_EXCLUDE.includes(s.ban + '-' + s.num);
 const CHART_CTX = {hopeSchoolChart: 'hope', applySchoolChart: 'apply'};
 const schLink = (name, ctx) => `<a href="#" class="sch-link" data-school="${esc(name)}" data-ctx="${ctx}" title="학생 명단 보기">${esc(name)}</a>`;
 const statCard = (num, label, small) => `<div class="stat-card"><div class="num ${small ? 'small' : ''}">${esc(num)}</div><div class="label">${label}</div></div>`;
@@ -1433,7 +1437,9 @@ $('ledgerXlsx').addEventListener('click', ledgerXlsx);
 function renderJangyu(){
   if(!$('jangyuList')) return;
   const rows = [];   // 학생·학교 단위(같은 학교에 1·2차 모두 접수하면 한 줄)
+  const skipped = DATA.filter(s => jangyuExcluded(s) && (jangyuName(s.apply1) || jangyuName(s.apply2)));
   DATA.forEach(s => {
+    if(jangyuExcluded(s)) return;
     const m = new Map();
     [[1, s.apply1, s.result1], [2, s.apply2, s.result2]].forEach(([r, sch, res]) => {
       const j = jangyuName(sch); if(!j) return;
@@ -1448,12 +1454,13 @@ function renderJangyu(){
   const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const med = a => { if(!a.length) return null; const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
   const f1 = v => v === null ? '-' : (Math.round(v * 100) / 100).toFixed(2);
+  $('jangyuExcludeNote').textContent = skipped.length ? '※ 통계에서 제외: ' + skipped.map(x => x.ban + '반 ' + x.name + ' (' + (jangyuName(x.apply1) || jangyuName(x.apply2)) + ' 접수)').join(', ') : '';
   $('statCardsJangyu').innerHTML = statCard(stu.size + '명', '장유지역 원서 접수 학생') +
     JANGYU.map(j => statCard(rows.filter(e => e.school === j).length + '명', j + ' 접수')).join('');
   $('statCardsJangyu').classList.add('three');
   document.querySelector('#jangyuSummaryTable tbody').innerHTML = JANGYU.map(j => {
     const l = rows.filter(e => e.school === j), p = l.filter(e => e.s.pct !== null).map(e => e.s.pct);
-    return `<tr><td>${schLink(j, 'apply')}</td><td class="num">${l.length}</td><td class="num">${l.filter(e => e.s.gender === '남').length}</td><td class="num">${l.filter(e => e.s.gender === '여').length}</td><td class="num">${f1(avg(p))}</td><td class="num">${f1(med(p))}</td><td class="num">${p.length ? f1(Math.min(...p)) : '-'}</td><td class="num">${p.length ? f1(Math.max(...p)) : '-'}</td></tr>`;
+    return `<tr><td>${schLink(j, 'jangyu')}</td><td class="num">${l.length}</td><td class="num">${l.filter(e => e.s.gender === '남').length}</td><td class="num">${l.filter(e => e.s.gender === '여').length}</td><td class="num">${f1(avg(p))}</td><td class="num">${f1(med(p))}</td><td class="num">${p.length ? f1(Math.min(...p)) : '-'}</td><td class="num">${p.length ? f1(Math.max(...p)) : '-'}</td></tr>`;
   }).join('') + `<tr class="cat-total"><td>합계 (중복 제외)</td><td class="num">${stu.size}</td><td class="num">${[...stu].filter(k => uniq[k].gender === '남').length}</td><td class="num">${[...stu].filter(k => uniq[k].gender === '여').length}</td><td class="num">${f1(avg(withPct))}</td><td class="num">${f1(med(withPct))}</td><td class="num">${withPct.length ? f1(Math.min(...withPct)) : '-'}</td><td class="num">${withPct.length ? f1(Math.max(...withPct)) : '-'}</td></tr>`;
   const sel = $('jangyuSchool'), cur = sel.value || 'all';
   sel.innerHTML = '<option value="all">장유지역 전체 (5개교)</option>' + JANGYU.map(j => `<option value="${j}">${j}</option>`).join('');
@@ -1466,7 +1473,7 @@ function renderJangyu(){
     : a.s.ban - b.s.ban || a.s.num - b.s.num || JANGYU.indexOf(a.school) - JANGYU.indexOf(b.school));
   $('jangyuCount').textContent = list.length + '건 (학생 ' + new Set(list.map(e => e.s.ban + '-' + e.s.num)).size + '명)';
   document.querySelector('#jangyuList tbody').innerHTML = list.length ? list.map((e, i) =>
-    `<tr><td class="num">${i + 1}</td><td>${schLink(e.school, 'apply')}</td><td class="num">${e.s.ban}</td><td class="num">${e.s.num}</td><td>${esc(e.s.name)}</td><td>${esc(e.s.gender)}</td><td class="num">${f1(e.s.pct)}</td><td>${e.rounds.join('·')}</td><td>${e.result ? esc(e.result) : '<span style="color:var(--ink-faint);">-</span>'}</td></tr>`).join('')
+    `<tr><td class="num">${i + 1}</td><td>${schLink(e.school, 'jangyu')}</td><td class="num">${e.s.ban}</td><td class="num">${e.s.num}</td><td>${esc(e.s.name)}</td><td>${esc(e.s.gender)}</td><td class="num">${f1(e.s.pct)}</td><td>${e.rounds.join('·')}</td><td>${e.result ? esc(e.result) : '<span style="color:var(--ink-faint);">-</span>'}</td></tr>`).join('')
     : '<tr><td colspan="9" style="text-align:center;color:var(--ink-faint);">아직 장유지역 고등학교에 원서를 접수한 학생이 없습니다.</td></tr>';
 }
 $('jangyuSchool').addEventListener('change', renderJangyu);
@@ -1499,11 +1506,12 @@ $('applyCheckClass').addEventListener('change', renderApplyCheck);
 
 // ---------- 학교 이름 클릭 → 학생 명단 ----------
 const skey = n => normSchool(n || '').replace(/^김해(?=(대청|율하|수남|삼문|장유)고)/, '');
-const CTX_LABEL = {hope: '희망 학생 (1희망 기준)', apply: '원서 접수 학생 (1·2차 기준)', final: '최종합격 학생'};
+const CTX_LABEL = {jangyu: '장유지역 원서 접수 학생 (1·2차 기준)', hope: '희망 학생 (1희망 기준)', apply: '원서 접수 학생 (1·2차 기준)', final: '최종합격 학생'};
 let schoolView = {school: '', ctx: 'apply'};
 function schoolRows(school, ctx){
   const k = skey(school), out = [];
   DATA.forEach(s => {
+    if(ctx === 'jangyu' && jangyuExcluded(s)) return;
     if(ctx === 'hope'){
       if(skey(s.school) !== k) return;
       const ap = [s.apply1 ? '1차 ' + s.apply1 + (s.result1 ? '(' + s.result1 + ')' : '') : '', s.apply2 ? '2차 ' + s.apply2 + (s.result2 ? '(' + s.result2 + ')' : '') : ''].filter(Boolean).join(' / ');
